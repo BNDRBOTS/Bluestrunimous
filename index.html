@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Bluestrunimous Stuntamonimus</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root {
+            --bg-color: #020617; /* slate-950 */
+            --accent-glow: rgba(56, 189, 248, 0.4);
+        }
+        
+        * {
+            -webkit-tap-highlight-color: transparent;
+            box-sizing: border-box;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            height: 100dvh;
+            background-color: var(--bg-color);
+            overflow: hidden;
+            touch-action: none;
+            overscroll-behavior: none;
+            font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        #canvas-container {
+            position: absolute;
+            inset: 0;
+            z-index: 1;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        #ui-layer {
+            position: absolute;
+            inset: 0;
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: rgba(2, 6, 23, 0.6);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            transition: opacity 1.5s ease-in-out;
+            padding: 1.5rem;
+        }
+
+        .content-box {
+            max-width: 800px;
+            width: 100%;
+            padding: 2rem 1rem;
+            text-align: center;
+            color: #f8fafc;
+        }
+
+        .title-glow {
+            text-shadow: 0 0 20px rgba(56, 189, 248, 0.6), 0 0 40px rgba(139, 92, 246, 0.4);
+            letter-spacing: 0.15em;
+        }
+
+        .copy-text {
+            font-weight: 300;
+            line-height: 1.8;
+            letter-spacing: 0.05em;
+            text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8);
+        }
+
+        .selectable-text {
+            user-select: text;
+            -webkit-user-select: text;
+            cursor: text;
+        }
+
+        .ui-interactive {
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+
+        .play-btn {
+            margin-top: 3rem;
+            padding: 1.25rem 3rem;
+            background: transparent;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            color: #fff;
+            font-size: 0.875rem;
+            letter-spacing: 0.2em;
+            text-transform: uppercase;
+            border-radius: 9999px;
+            cursor: pointer;
+            transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+            min-height: 48px;
+        }
+
+        .play-btn::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
+            transform: translateX(-100%);
+            transition: transform 0.8s ease;
+        }
+
+        .play-btn:hover {
+            background: rgba(255, 255, 255, 0.05);
+            border-color: rgba(139, 92, 246, 0.8);
+            box-shadow: 0 0 30px rgba(139, 92, 246, 0.3), inset 0 0 15px rgba(56, 189, 248, 0.2);
+        }
+
+        .play-btn:hover::before {
+            transform: translateX(100%);
+        }
+
+        .fade-out {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        /* Subtle pulsing indicator for interaction once inside */
+        #interaction-hint {
+            position: absolute;
+            bottom: 2rem;
+            left: 50%;
+            transform: translateX(-50%);
+            color: rgba(255, 255, 255, 0.3);
+            font-size: 0.75rem;
+            letter-spacing: 0.2em;
+            text-transform: uppercase;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 2s ease;
+            z-index: 5;
+            width: 100%;
+            text-align: center;
+        }
+
+        .show-hint {
+            opacity: 1 !important;
+            animation: breathe 4s infinite ease-in-out;
+        }
+
+        @keyframes breathe {
+            0%, 100% { opacity: 0.2; }
+            50% { opacity: 0.6; }
+        }
+
+        /* Custom Audio Slider Styles */
+        input[type=range] {
+            -webkit-appearance: none;
+            background: transparent;
+            height: 48px;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #fff;
+            box-shadow: 0 0 10px rgba(56, 189, 248, 0.8), inset 0 -2px 4px rgba(0,0,0,0.2);
+            cursor: pointer;
+            margin-top: -9px;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            height: 2px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 2px;
+        }
+        input[type=range]::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #fff;
+            box-shadow: 0 0 10px rgba(56, 189, 248, 0.8), inset 0 -2px 4px rgba(0,0,0,0.2);
+            cursor: pointer;
+            border: none;
+        }
+        input[type=range]::-moz-range-track {
+            height: 2px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 2px;
+        }
+        input[type=range]:focus {
+            outline: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="canvas-container">
+        <canvas id="energy-web"></canvas>
+    </div>
+
+    <div id="interaction-hint" class="ui-interactive">Touch and hold to bend time</div>
+
+    <div id="ui-layer">
+        <div class="content-box">
+            <h1 class="text-3xl md:text-5xl lg:text-6xl font-light mb-8 title-glow uppercase selectable-text">
+                Bluestrunimous
+            </h1>
+            <p class="copy-text text-sm md:text-lg text-slate-300 mx-auto selectable-text">
+                A stuntamonimus entangled with gravity's most basic principles, yet somehow collapsing the basic rules of physics in an ingenious way to resolve the conflict of Gigantimous Victorious Universalis.<br><br>
+                A first quarter Time Bender non-figure — just an energy.<br>
+                A magnetic pulse in the screen. Living and breathing in the web we play on top of.<br><br>
+                He shows his presence only once in a moon.
+            </p>
+            <button id="enter-btn" class="play-btn ui-interactive">
+                Enter The Moon
+            </button>
+        </div>
+    </div>
+
+    <!-- 3D Frosted Glass Audio Controls -->
+    <div id="audio-controls" class="fixed bottom-6 right-6 z-50 flex items-center gap-2 pl-2 pr-4 py-1 rounded-2xl bg-slate-900/30 backdrop-blur-xl border border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.6)] ring-1 ring-white/5 opacity-0 pointer-events-none transition-all duration-1000 translate-y-4 ui-interactive">
+        <button id="mute-toggle" class="w-12 h-12 flex items-center justify-center rounded-full text-white/70 hover:text-white transition-colors focus:outline-none touch-manipulation">
+            <svg id="icon-sound-on" xmlns="http://www.w3.org/2000/svg" width="22" height="22" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072M18.364 5.636a9 9 0 010 12.728M11 5L6 9H2v6h4l5 4V5z" />
+            </svg>
+            <svg id="icon-sound-off" class="hidden" xmlns="http://www.w3.org/2000/svg" width="22" height="22" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+            </svg>
+        </button>
+        <input type="range" id="volume-slider" min="0" max="1" step="0.01" value="0.6" class="w-28 cursor-pointer touch-manipulation">
+    </div>
+
+    <script>
+        // --- Web Audio Synthesizer Setup ---
+        let audioCtx;
+        let masterGain;
+        let panner;
+        let filter;
+        let lfo;
+        let lfoGain;
+        
+        let hasEntered = false;
+        let targetTimeScale = 1.0;
+        let currentTimeScale = 1.0;
+
+        function initAudio() {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            audioCtx = new AudioContext();
+
+            // Master routing and softening
+            masterGain = audioCtx.createGain();
+            masterGain.gain.value = 0.6;
+
+            const compressor = audioCtx.createDynamicsCompressor();
+            compressor.threshold.value = -12;
+            compressor.knee.value = 30;
+            compressor.ratio.value = 10;
+            compressor.attack.value = 0.005;
+            compressor.release.value = 0.25;
+
+            masterGain.connect(compressor);
+            compressor.connect(audioCtx.destination);
+
+            panner = audioCtx.createStereoPanner();
+            
+            // Central breathing drone
+            filter = audioCtx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.value = 400;
+            filter.Q.value = 2;
+
+            panner.connect(filter);
+            filter.connect(masterGain);
+
+            // Drone oscillators
+            const droneOsc1 = audioCtx.createOscillator();
+            droneOsc1.type = 'sine';
+            droneOsc1.frequency.value = 45; // Deep resonance
+
+            const droneOsc2 = audioCtx.createOscillator();
+            droneOsc2.type = 'triangle';
+            droneOsc2.frequency.value = 90; // Harmonic breath
+
+            const droneMix = audioCtx.createGain();
+            droneMix.gain.value = 0.4;
+
+            droneOsc1.connect(droneMix);
+            droneOsc2.connect(droneMix);
+            droneMix.connect(panner);
+
+            // Modulate the filter for breathing effect
+            lfo = audioCtx.createOscillator();
+            lfo.type = 'sine';
+            lfo.frequency.value = 0.05; // Very slow cycle
+
+            lfoGain = audioCtx.createGain();
+            lfoGain.gain.value = 200;
+
+            lfo.connect(lfoGain);
+            lfoGain.connect(filter.frequency);
+
+            // Start continual background energy
+            droneOsc1.start();
+            droneOsc2.start();
+            lfo.start();
+        }
+
+        // Trigger dynamic sound splashes on high-velocity movement
+        function triggerSplashSound(xPosition, velocity) {
+            if (!audioCtx || audioCtx.state !== 'running') return;
+
+            // Pan horizontally based on screen position
+            const panValue = (xPosition / window.innerWidth) * 2 - 1;
+            
+            const splashOsc = audioCtx.createOscillator();
+            const splashGain = audioCtx.createGain();
+            const splashPanner = audioCtx.createStereoPanner();
+            splashPanner.pan.value = panValue;
+
+            // Add delay for a vast, cavernous feel
+            const delay = audioCtx.createDelay();
+            delay.delayTime.value = 0.3;
+            const delayFeedback = audioCtx.createGain();
+            delayFeedback.gain.value = 0.4;
+            
+            delay.connect(delayFeedback);
+            delayFeedback.connect(delay);
+            
+            // Connect splash to master and delay line
+            splashOsc.connect(splashGain);
+            splashGain.connect(splashPanner);
+            splashPanner.connect(masterGain);
+            splashGain.connect(delay);
+            delay.connect(masterGain);
+
+            // Pitch and envelope shaped by velocity
+            const baseFreq = 150;
+            const velocityMod = Math.min(velocity * 8, 1200);
+            splashOsc.frequency.setValueAtTime(baseFreq + velocityMod, audioCtx.currentTime);
+            splashOsc.frequency.exponentialRampToValueAtTime(baseFreq, audioCtx.currentTime + 0.5);
+            splashOsc.type = 'sine';
+
+            // Sharp attack, smooth release
+            splashGain.gain.setValueAtTime(0, audioCtx.currentTime);
+            splashGain.gain.linearRampToValueAtTime(0.15, audioCtx.currentTime + 0.02);
+            splashGain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 1.2);
+
+            splashOsc.start();
+            splashOsc.stop(audioCtx.currentTime + 1.2);
+        }
+
+        // --- Visual Energy & Physics Canvas ---
+        const canvas = document.getElementById('energy-web');
+        const ctx = canvas.getContext('2d', { alpha: false });
+        let width, height;
+
+        const points = [];
+        const numPoints = 180;
+        
+        const pointer = {
+            x: -1000,
+            y: -1000,
+            vx: 0,
+            vy: 0,
+            speed: 0,
+            isDown: false
+        };
+        const lastPointer = { x: -1000, y: -1000 };
+
+        function resizeCanvas() {
+            const dpr = window.devicePixelRatio || 1;
+            width = window.innerWidth;
+            height = window.innerHeight;
+            canvas.width = width * dpr;
+            canvas.height = height * dpr;
+            ctx.scale(dpr, dpr);
+            
+            // Reset pointer off-screen initially
+            if (!hasEntered) {
+                pointer.x = width / 2;
+                pointer.y = height / 2;
+            }
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        class EnergyPoint {
+            constructor() {
+                this.x = Math.random() * width;
+                this.y = Math.random() * height;
+                this.vx = (Math.random() - 0.5) * 1.5;
+                this.vy = (Math.random() - 0.5) * 1.5;
+                this.baseSize = Math.random() * 1.5 + 0.5;
+                this.hueOffset = Math.random() * 40;
+                this.mass = Math.random() * 0.5 + 0.5;
+            }
+
+            update(timeScale, globalHueBase) {
+                // Determine central gravity anchor
+                let anchorX = width / 2;
+                let anchorY = height / 2;
+                
+                // If interacting, the pointer shifts the gravity well
+                if (hasEntered) {
+                    anchorX = pointer.x;
+                    anchorY = pointer.y;
+                }
+
+                const dx = anchorX - this.x;
+                const dy = anchorY - this.y;
+                const distToAnchor = Math.sqrt(dx * dx + dy * dy) || 1;
+
+                // Splashing reaction on movement
+                if (pointer.speed > 5 && hasEntered) {
+                    const mdx = pointer.x - this.x;
+                    const mdy = pointer.y - this.y;
+                    const mDist = Math.sqrt(mdx * mdx + mdy * mdy) || 1;
+                    
+                    if (mDist < 250) {
+                        const force = (250 - mDist) / 250;
+                        // Massive outward push simulating fluid displacement
+                        this.vx -= (mdx / mDist) * force * pointer.speed * 0.3 * this.mass * timeScale;
+                        this.vy -= (mdy / mDist) * force * pointer.speed * 0.3 * this.mass * timeScale;
+                    }
+                }
+
+                // Time Bender: Pulls inward intensely when time is bent, otherwise gentle float
+                const gravityStrength = pointer.isDown ? 0.3 : 0.02;
+                this.vx += (dx / distToAnchor) * gravityStrength * timeScale;
+                this.vy += (dy / distToAnchor) * gravityStrength * timeScale;
+
+                // Friction
+                const friction = pointer.isDown ? 0.92 : 0.98;
+                this.vx *= friction;
+                this.vy *= friction;
+
+                // Apply scaled velocity
+                this.x += this.vx * timeScale;
+                this.y += this.vy * timeScale;
+
+                // Soft boundary wrap to keep energy continuously flowing
+                if (this.x < -50) this.x = width + 50;
+                if (this.x > width + 50) this.x = -50;
+                if (this.y < -50) this.y = height + 50;
+                if (this.y > height + 50) this.y = -50;
+            }
+
+            draw(globalHueBase) {
+                const hue = (globalHueBase + this.hueOffset) % 360;
+                ctx.fillStyle = `hsl(${hue}, 80%, 60%)`;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.baseSize, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        // Initialize points
+        for (let i = 0; i < numPoints; i++) {
+            points.push(new EnergyPoint());
+        }
+
+        // Render Loop
+        function animate() {
+            // Motion blur fade effect
+            ctx.globalCompositeOperation = 'source-over';
+            ctx.fillStyle = 'rgba(2, 6, 23, 0.25)'; // slate-950 equivalent
+            ctx.fillRect(0, 0, width, height);
+
+            ctx.globalCompositeOperation = 'lighter';
+
+            // Smoothly interpolate time scale for the "Bender" physics
+            currentTimeScale += (targetTimeScale - currentTimeScale) * 0.05;
+
+            // Base color shift over time
+            const time = Date.now() * 0.001;
+            const globalHueBase = 200 + Math.sin(time * 0.2) * 40; // Shifts between cyan, blue, purple
+
+            // Update and draw connections (The Web)
+            ctx.lineWidth = 0.6;
+            for (let i = 0; i < points.length; i++) {
+                const p1 = points[i];
+                p1.update(currentTimeScale, globalHueBase);
+                p1.draw(globalHueBase);
+
+                for (let j = i + 1; j < points.length; j++) {
+                    const p2 = points[j];
+                    const dx = p1.x - p2.x;
+                    const dy = p1.y - p2.y;
+                    const sqDist = dx * dx + dy * dy;
+
+                    // Connect close points
+                    if (sqDist < 12000) {
+                        const opacity = 1 - (sqDist / 12000);
+                        const hue = (globalHueBase + p1.hueOffset) % 360;
+                        
+                        // If time is bending, invert colors slightly for visual impact
+                        const finalHue = pointer.isDown ? (hue + 180) % 360 : hue;
+                        
+                        ctx.strokeStyle = `hsla(${finalHue}, 80%, 60%, ${opacity * 0.5})`;
+                        ctx.beginPath();
+                        ctx.moveTo(p1.x, p1.y);
+                        ctx.lineTo(p2.x, p2.y);
+                        ctx.stroke();
+                    }
+                }
+            }
+
+            // Decay pointer speed naturally
+            pointer.speed *= 0.9;
+
+            requestAnimationFrame(animate);
+        }
+
+        // --- Interaction Handling ---
+        
+        function handlePointerMove(e) {
+            if (!hasEntered) return;
+            
+            lastPointer.x = pointer.x;
+            lastPointer.y = pointer.y;
+            
+            // Handle both touch and mouse
+            if (e.touches && e.touches.length > 0) {
+                pointer.x = e.touches[0].clientX;
+                pointer.y = e.touches[0].clientY;
+            } else {
+                pointer.x = e.clientX;
+                pointer.y = e.clientY;
+            }
+
+            pointer.vx = pointer.x - lastPointer.x;
+            pointer.vy = pointer.y - lastPointer.y;
+            pointer.speed = Math.sqrt(pointer.vx * pointer.vx + pointer.vy * pointer.vy);
+
+            // Large splash trigger
+            if (pointer.speed > 25) {
+                triggerSplashSound(pointer.x, pointer.speed);
+            }
+        }
+
+        function triggerTimeBend(isBending) {
+            if (!hasEntered) return;
+            pointer.isDown = isBending;
+            
+            if (isBending) {
+                // Slow down time, drop the audio filter
+                targetTimeScale = 0.05;
+                if (filter) {
+                    filter.frequency.cancelScheduledValues(audioCtx.currentTime);
+                    filter.frequency.exponentialRampToValueAtTime(100, audioCtx.currentTime + 0.5);
+                }
+            } else {
+                // Snap back with a burst of energy
+                targetTimeScale = 2.5;
+                setTimeout(() => { targetTimeScale = 1.0; }, 300);
+                
+                if (filter) {
+                    filter.frequency.cancelScheduledValues(audioCtx.currentTime);
+                    filter.frequency.exponentialRampToValueAtTime(1200, audioCtx.currentTime + 0.1);
+                    filter.frequency.exponentialRampToValueAtTime(400, audioCtx.currentTime + 1.5);
+                }
+                
+                // Trigger a wide splash on release
+                triggerSplashSound(width / 2, 80);
+            }
+        }
+
+        window.addEventListener('pointermove', handlePointerMove);
+        window.addEventListener('touchmove', handlePointerMove, { passive: false });
+        
+        window.addEventListener('pointerdown', (e) => {
+            if (e.target.id === 'enter-btn' || e.target.closest('#audio-controls')) return;
+            triggerTimeBend(true);
+        });
+        window.addEventListener('touchstart', (e) => {
+            if (e.target.id === 'enter-btn' || e.target.closest('#audio-controls')) return;
+            triggerTimeBend(true);
+        }, { passive: false });
+
+        window.addEventListener('pointerup', () => triggerTimeBend(false));
+        window.addEventListener('touchend', () => triggerTimeBend(false));
+        window.addEventListener('pointerleave', () => triggerTimeBend(false));
+
+        // --- Entry Sequence ---
+        document.getElementById('enter-btn').addEventListener('click', () => {
+            // Fade out UI
+            const uiLayer = document.getElementById('ui-layer');
+            uiLayer.classList.add('fade-out');
+            
+            // Start the audio engine
+            initAudio();
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+
+            hasEntered = true;
+            
+            // Center the gravity well on start
+            pointer.x = width / 2;
+            pointer.y = height / 2;
+            
+            // Trigger a welcoming sonic wave
+            triggerSplashSound(width / 2, 50);
+
+            // Show hint after a moment
+            setTimeout(() => {
+                document.getElementById('interaction-hint').classList.add('show-hint');
+                // Hide hint eventually
+                setTimeout(() => {
+                    document.getElementById('interaction-hint').classList.remove('show-hint');
+                }, 6000);
+            }, 3000);
+
+            // Show audio controls
+            const audioControls = document.getElementById('audio-controls');
+            audioControls.classList.remove('opacity-0', 'pointer-events-none', 'translate-y-4');
+        });
+
+        // --- Audio Controls ---
+        let isMuted = false;
+        let currentVolume = 0.6;
+        
+        const volumeSlider = document.getElementById('volume-slider');
+        const muteToggle = document.getElementById('mute-toggle');
+        const iconOn = document.getElementById('icon-sound-on');
+        const iconOff = document.getElementById('icon-sound-off');
+
+        function updateVolume(val) {
+            currentVolume = parseFloat(val);
+            if (!isMuted && masterGain) {
+                masterGain.gain.setValueAtTime(currentVolume, audioCtx.currentTime);
+            }
+            if (currentVolume === 0) {
+                iconOn.classList.add('hidden');
+                iconOff.classList.remove('hidden');
+            } else if (!isMuted) {
+                iconOn.classList.remove('hidden');
+                iconOff.classList.add('hidden');
+            }
+        }
+
+        volumeSlider.addEventListener('input', (e) => updateVolume(e.target.value));
+
+        muteToggle.addEventListener('click', () => {
+            isMuted = !isMuted;
+            if (isMuted) {
+                iconOn.classList.add('hidden');
+                iconOff.classList.remove('hidden');
+                if (masterGain) masterGain.gain.setValueAtTime(0, audioCtx.currentTime);
+            } else {
+                if (currentVolume > 0) {
+                    iconOn.classList.remove('hidden');
+                    iconOff.classList.add('hidden');
+                }
+                if (masterGain) masterGain.gain.setValueAtTime(currentVolume, audioCtx.currentTime);
+            }
+        });
+
+        // Start visual loop
+        animate();
+
+    </script>
+</body>
+</html>
